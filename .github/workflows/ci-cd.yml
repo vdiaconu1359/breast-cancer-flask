@@ -1,0 +1,77 @@
+name: Test Flask and deploy to Vercel
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+  PRODUCTION_URL: https://breast-cancer-flask-three.vercel.app
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Verify the stored deployment artifact and Flask routes
+        run: |
+          python -m pip check
+          python -m unittest discover -s tests -v
+      - name: Verify retraining in a separate directory
+        run: |
+          python train_model.py --output-dir "$RUNNER_TEMP/retrained-model"
+          diff -u models/metrics.json "$RUNNER_TEMP/retrained-model/metrics.json"
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: vercel-production
+      cancel-in-progress: false
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the Vercel CLI
+        run: npm install --global vercel@latest
+      - name: Pull the Vercel production settings
+        shell: bash
+        run: |
+          : "${VERCEL_TOKEN:?Configure the VERCEL_TOKEN Actions secret}"
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - name: Build the project for Vercel
+        shell: bash
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+      - name: Deploy the tested commit to Vercel
+        shell: bash
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+      - name: Verify the live app and record its URL
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --retry 8 --retry-all-errors \
+            --retry-delay 5 --connect-timeout 10 --max-time 25 \
+            "$PRODUCTION_URL/health" \
+            | python3 -c 'import json, sys; assert json.load(sys.stdin)["status"] == "ok"'
+          curl --fail --silent --show-error --max-time 25 \
+            --data 'ClumpThickness=1&UniformCellSize=1&UniformCellShape=1&MarginalAdhesion=1&SingleEpithelialCellSize=1&BareNuclei=1&BlandChromatin=1&NormalNucleoli=1&Mitoses=1' \
+            "$PRODUCTION_URL/predict" > "$RUNNER_TEMP/prediction.html"
+          grep -Fq '<p>Benign</p>' "$RUNNER_TEMP/prediction.html"
+          printf 'Verified Vercel application: %s\n' "$PRODUCTION_URL" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,25 @@
+{
+  "algorithm": "XGBoost",
+  "raw_rows": 699,
+  "complete_rows": 683,
+  "holdout_training_rows": 512,
+  "holdout_test_rows": 171,
+  "holdout_accuracy": 0.9707602339181286,
+  "holdout_confusion_matrix_labels": [
+    "Benign",
+    "Malignant"
+  ],
+  "holdout_confusion_matrix": [
+    [
+      106,
+      5
+    ],
+    [
+      0,
+      60
+    ]
+  ],
+  "deployment_training_rows": 683,
+  "xgboost_version": "3.4.1",
+  "scikit_learn_version": "1.8.0"
+}
