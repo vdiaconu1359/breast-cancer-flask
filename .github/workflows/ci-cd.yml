@@ -57,6 +57,8 @@ jobs:
           team: ${{ vars.VERCEL_ORG_ID }}
       - name: Install the Vercel CLI
         run: npm install --global vercel@latest
+      - name: Install uv (required by vercel build for the Python service)
+        uses: astral-sh/setup-uv@v10.4.2
       - name: Pull the Vercel production settings
         shell: bash
         run: |
