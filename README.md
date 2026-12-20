@@ -50,15 +50,27 @@ Live application: <https://breast-cancer-flask-three.vercel.app>
 The workflow in `.github/workflows/ci-cd.yml` runs on pull requests, pushes to `main` and manual dispatch:
 
 1. **test** installs the pinned dependencies with Python 3.12, runs `pip check`, runs the Flask unit tests, retrains the model in a temporary directory and compares `models/metrics.json`.
-2. **deploy** (only on `main`, after `test` passes) installs the Vercel CLI, runs `vercel pull`, `vercel build --prod` and `vercel deploy --prebuilt --prod`, then checks `/health` and a sample `/predict` form submission on the live URL.
+2. **deploy** (only on `main`, after `test` passes) authenticates the Vercel CLI with GitHub OIDC via `vercel/authenticate-cli-action` (no long-lived Vercel token is stored), installs the Vercel CLI, runs `vercel pull`, `vercel build --prod` and `vercel deploy --prebuilt --prod`, then checks `/health` and a sample `/predict` form submission on the live URL.
 
-Repository secrets required by the deploy job (set under **Settings → Secrets and variables → Actions**):
+The deploy job uses GitHub OIDC federation instead of a stored secret. Vercel trusts GitHub Actions tokens from this repository through an OIDC policy (`github-actions-breast-cancer-flask`, created with `vercel oidc-policies create`), which allows the `deploy`, `build (production)` and `env pull (production)` commands on this project only.
 
-| Secret | Value |
+Repository variables required by the deploy job (set under **Settings → Secrets and variables → Actions → Variables**):
+
+| Variable | Value |
 |---|---|
-| `VERCEL_TOKEN` | A Vercel token scoped to the project (`vercel tokens create github-actions-deploy --project prj_vZFNyAHM16pUxVaK58l2DCB4OqPC`) |
 | `VERCEL_ORG_ID` | `team_X9e1wQsSmSOOcflVH8uW6Kqk` |
 | `VERCEL_PROJECT_ID` | `prj_vZFNyAHM16pUxVaK58l2DCB4OqPC` |
+
+To recreate the OIDC policy from a signed-in Vercel CLI:
+
+```bash
+vercel oidc-policies create --name github-actions-breast-cancer-flask \
+  --issuer https://token.actions.githubusercontent.com \
+  --claim aud=https://github.com/vdiaconu1359 \
+  --claim repository=vdiaconu1359/breast-cancer-flask \
+  --command deploy --command "build (production)" \
+  --command "env pull (production)" --project breast-cancer-flask
+```
 
 To recreate the deployment from this folder:
 

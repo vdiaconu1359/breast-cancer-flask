@@ -10,8 +10,6 @@ permissions:
   contents: read
 
 env:
-  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
   PRODUCTION_URL: https://breast-cancer-flask-three.vercel.app
 
 jobs:
@@ -38,11 +36,14 @@ jobs:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     concurrency:
       group: vercel-production
       cancel-in-progress: false
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -50,12 +51,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Authenticate Vercel CLI with GitHub OIDC
+        uses: vercel/authenticate-cli-action@v1.0.0
+        with:
+          team: ${{ vars.VERCEL_ORG_ID }}
       - name: Install the Vercel CLI
         run: npm install --global vercel@latest
       - name: Pull the Vercel production settings
         shell: bash
         run: |
-          : "${VERCEL_TOKEN:?Configure the VERCEL_TOKEN Actions secret}"
+          : "${VERCEL_TOKEN:?Vercel OIDC authentication did not provide a token}"
+          : "${VERCEL_PROJECT_ID:?Configure the VERCEL_PROJECT_ID Actions variable}"
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
       - name: Build the project for Vercel
         shell: bash
