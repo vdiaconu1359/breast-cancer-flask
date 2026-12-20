@@ -47,7 +47,12 @@ Live application: <https://breast-cancer-flask-three.vercel.app>
 
 ## GitHub Actions CI/CD setup
 
-The workflow in `.github/workflows/ci-cd.yml` runs on pull requests, pushes to `main` and manual dispatch:
+Two workflows are stored in `.github/workflows/`:
+
+- `ci-cd.yml` — the original assignment workflow (**Test Flask and deploy to Heroku**), restored unchanged. Its deploy job only runs when the repository variable `HEROKU_APP_NAME` and secret `HEROKU_API_KEY` are configured; otherwise it is skipped.
+- `ci-cd-vercel.yml` — **Test Flask and deploy to Vercel**, the workflow that currently deploys the live Vercel application.
+
+The Vercel workflow runs on pull requests, pushes to `main` and manual dispatch:
 
 1. **test** installs the pinned dependencies with Python 3.12, runs `pip check`, runs the Flask unit tests, retrains the model in a temporary directory and compares `models/metrics.json`.
 2. **deploy** (only on `main`, after `test` passes) authenticates the Vercel CLI with GitHub OIDC via `vercel/authenticate-cli-action` (no long-lived Vercel token is stored), installs the Vercel CLI, runs `vercel pull` and `vercel deploy --prod`, then checks `/health` and a sample `/predict` form submission on the live URL. Vercel's build infrastructure builds the Python service; `vercel build` is not run on the runner because the local prebuilt path enforces a smaller function size limit than the 500 MB Python limit used by the cloud build.
