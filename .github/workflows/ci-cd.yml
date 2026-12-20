@@ -57,22 +57,15 @@ jobs:
           team: ${{ vars.VERCEL_ORG_ID }}
       - name: Install the Vercel CLI
         run: npm install --global vercel@latest
-      - name: Install uv (required by vercel build for the Python service)
-        uses: astral-sh/setup-uv@v10.4.2
-      - name: Install Python 3.12 for uv
-        run: uv python install 3.12
       - name: Pull the Vercel production settings
         shell: bash
         run: |
           : "${VERCEL_TOKEN:?Vercel OIDC authentication did not provide a token}"
           : "${VERCEL_PROJECT_ID:?Configure the VERCEL_PROJECT_ID Actions variable}"
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-      - name: Build the project for Vercel
-        shell: bash
-        run: vercel build --prod --token="$VERCEL_TOKEN"
       - name: Deploy the tested commit to Vercel
         shell: bash
-        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+        run: vercel deploy --prod --token="$VERCEL_TOKEN"
       - name: Verify the live app and record its URL
         shell: bash
         run: |
